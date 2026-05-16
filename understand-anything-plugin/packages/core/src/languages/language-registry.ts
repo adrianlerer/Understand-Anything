@@ -47,6 +47,39 @@ export class LanguageRegistry {
     return this.getByExtension(ext);
   }
 
+  /**
+   * Like getForFile, but uses file content to reclassify ambiguous file types.
+   *
+   * Reclassification rules applied after the path-based lookup:
+   *   - yaml + path matches .github/workflows/*.yml   → github-actions
+   *   - yaml + content has `apiVersion:` and `kind:`  → kubernetes
+   *   - json + content has `"$schema"` key            → json-schema
+   *
+   * Falls back to the path-based result if no reclassification applies or if
+   * the target language config is not registered.
+   */
+  getForFileWithContent(filePath: string, content: string): LanguageConfig | null {
+    const base = this.getForFile(filePath);
+
+    if (base?.id === "yaml") {
+      // Path-pattern: .github/workflows/*.yml → github-actions
+      if (/(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(filePath)) {
+        return this.getById("github-actions") ?? base;
+      }
+      // Content-based: apiVersion + kind fields → kubernetes
+      if (/^apiVersion:\s+\S/m.test(content) && /^kind:\s+\S/m.test(content)) {
+        return this.getById("kubernetes") ?? base;
+      }
+    }
+
+    // Content-based: "$schema" key at root → json-schema
+    if (base?.id === "json" && /"\$schema"\s*:/.test(content)) {
+      return this.getById("json-schema") ?? base;
+    }
+
+    return base;
+  }
+
   getAllLanguages(): LanguageConfig[] {
     return [...this.byId.values()];
   }

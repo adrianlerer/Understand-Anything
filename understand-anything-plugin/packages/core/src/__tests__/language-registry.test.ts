@@ -145,6 +145,63 @@ describe("LanguageRegistry", () => {
     });
   });
 
+  describe("getForFileWithContent", () => {
+    it("reclassifies YAML in .github/workflows/ as github-actions", () => {
+      const registry = LanguageRegistry.createDefault();
+      expect(registry.getForFileWithContent(".github/workflows/ci.yml", "")?.id).toBe("github-actions");
+      expect(registry.getForFileWithContent(".github/workflows/release.yaml", "")?.id).toBe("github-actions");
+      expect(registry.getForFileWithContent("repo/.github/workflows/ci.yml", "")?.id).toBe("github-actions");
+    });
+
+    it("does not reclassify arbitrary YAML as github-actions", () => {
+      const registry = LanguageRegistry.createDefault();
+      expect(registry.getForFileWithContent("config.yml", "")?.id).toBe("yaml");
+      expect(registry.getForFileWithContent("deploy/config.yaml", "")?.id).toBe("yaml");
+    });
+
+    it("reclassifies YAML with apiVersion and kind as kubernetes", () => {
+      const registry = LanguageRegistry.createDefault();
+      const k8sContent = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: my-app\n";
+      expect(registry.getForFileWithContent("deploy/app.yaml", k8sContent)?.id).toBe("kubernetes");
+      expect(registry.getForFileWithContent("k8s/service.yml", k8sContent)?.id).toBe("kubernetes");
+    });
+
+    it("does not reclassify YAML as kubernetes when fields are missing", () => {
+      const registry = LanguageRegistry.createDefault();
+      expect(registry.getForFileWithContent("config.yaml", "name: my-app\nversion: 1\n")?.id).toBe("yaml");
+      expect(registry.getForFileWithContent("config.yaml", "apiVersion: v1\n")?.id).toBe("yaml");
+    });
+
+    it("prefers github-actions over kubernetes for workflow files even with k8s content", () => {
+      const registry = LanguageRegistry.createDefault();
+      const content = "apiVersion: apps/v1\nkind: Deployment\n";
+      expect(registry.getForFileWithContent(".github/workflows/deploy.yml", content)?.id).toBe("github-actions");
+    });
+
+    it("reclassifies JSON with $schema key as json-schema", () => {
+      const registry = LanguageRegistry.createDefault();
+      const schemaContent = '{ "$schema": "http://json-schema.org/draft-07/schema", "type": "object" }';
+      expect(registry.getForFileWithContent("schema.json", schemaContent)?.id).toBe("json-schema");
+      expect(registry.getForFileWithContent("config.jsonc", schemaContent)?.id).toBe("json-schema");
+    });
+
+    it("does not reclassify JSON without $schema as json-schema", () => {
+      const registry = LanguageRegistry.createDefault();
+      expect(registry.getForFileWithContent("package.json", '{ "name": "my-app" }')?.id).toBe("json");
+    });
+
+    it("falls back to path-based result for non-YAML, non-JSON files", () => {
+      const registry = LanguageRegistry.createDefault();
+      expect(registry.getForFileWithContent("src/index.ts", "")?.id).toBe("typescript");
+      expect(registry.getForFileWithContent("main.py", "")?.id).toBe("python");
+    });
+
+    it("returns null for unknown file types", () => {
+      const registry = LanguageRegistry.createDefault();
+      expect(registry.getForFileWithContent("file.unknown", "")).toBeNull();
+    });
+  });
+
   describe("StrictLanguageConfigSchema refinement", () => {
     it("rejects configs with empty extensions AND no filenames", () => {
       const result = StrictLanguageConfigSchema.safeParse({

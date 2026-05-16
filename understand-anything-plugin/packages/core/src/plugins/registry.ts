@@ -54,19 +54,22 @@ export class PluginRegistry {
   }
 
   analyzeFile(filePath: string, content: string): StructuralAnalysis | null {
-    const plugin = this.getPluginForFile(filePath);
+    const langConfig = this.languageRegistry.getForFileWithContent(filePath, content);
+    const plugin = langConfig ? this.getPluginForLanguage(langConfig.id) : null;
     if (!plugin) return null;
     return plugin.analyzeFile(filePath, content);
   }
 
   resolveImports(filePath: string, content: string): ImportResolution[] | null {
-    const plugin = this.getPluginForFile(filePath);
-    if (!plugin || !plugin.resolveImports) return null;
+    const langConfig = this.languageRegistry.getForFileWithContent(filePath, content);
+    const plugin = langConfig ? this.getPluginForLanguage(langConfig.id) : null;
+    if (!plugin?.resolveImports) return null;
     return plugin.resolveImports(filePath, content);
   }
 
   extractCallGraph(filePath: string, content: string): CallGraphEntry[] | null {
-    const plugin = this.getPluginForFile(filePath);
+    const langConfig = this.languageRegistry.getForFileWithContent(filePath, content);
+    const plugin = langConfig ? this.getPluginForLanguage(langConfig.id) : null;
     if (!plugin?.extractCallGraph) return null;
     return plugin.extractCallGraph(filePath, content);
   }

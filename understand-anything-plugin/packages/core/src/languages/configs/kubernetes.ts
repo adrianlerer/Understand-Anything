@@ -1,10 +1,9 @@
 import type { LanguageConfig } from "../types.js";
 
-// TODO: Kubernetes manifests are YAML files with no unique extension or filename.
-// Detection requires content-based or path-pattern heuristics (e.g., checking for
-// `apiVersion`/`kind` fields in YAML, or matching paths like `k8s/`, `kubernetes/`,
-// `deploy/`). Currently these files will match `yamlConfig` by extension (.yaml/.yml).
-// A future content-based detection pass could re-classify them as Kubernetes.
+// Kubernetes manifests are YAML files with no unique extension or filename.
+// Content-based reclassification is handled in LanguageRegistry.getForFileWithContent:
+// YAML files whose content contains `apiVersion:` and `kind:` fields are reclassified
+// as Kubernetes. Files matched only by extension (.yaml/.yml) fall back to yamlConfig.
 export const kubernetesConfig = {
   id: "kubernetes",
   displayName: "Kubernetes",
